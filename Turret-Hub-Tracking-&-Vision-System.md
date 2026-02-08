@@ -9,14 +9,13 @@ triple-camera vision system (`frc.robot.subsystems.vision`).
 2. [High-Level Design](#2-high-level-design)
 3. [The Hub Model](#3-the-hub-model)
 4. [The Math](#4-the-math)
-5. [Interactive Math Visualizations (Desmos)](#5-interactive-math-visualizations-desmos)
-6. [WPILib Visualization APIs](#6-wpilib-visualization-apis)
-7. [NetworkTables and AdvantageScope](#7-networktables-and-advantagescope)
-8. [Triple-Camera Vision System](#8-triple-camera-vision-system)
-9. [File-by-File Implementation Notes](#9-file-by-file-implementation-notes)
-10. [How to View It In Sim](#10-how-to-view-it-in-sim)
-11. [Configuration and Tuning](#11-configuration-and-tuning)
-12. [Next Steps](#12-next-steps)
+5. [WPILib Visualization APIs](#6-wpilib-visualization-apis)
+6. [NetworkTables and AdvantageScope](#7-networktables-and-advantagescope)
+7. [Triple-Camera Vision System](#8-triple-camera-vision-system)
+8. [File-by-File Implementation Notes](#9-file-by-file-implementation-notes)
+9. [How to View It In Sim](#10-how-to-view-it-in-sim)
+10. [Configuration and Tuning](#11-configuration-and-tuning)
+11. [Next Steps](#12-next-steps)
 
 ---
 

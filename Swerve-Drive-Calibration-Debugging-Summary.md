@@ -251,16 +251,15 @@ be assessed until the wheels are pointing in stable, predictable directions.
 
 ## Debugging Timeline
 
-| Step | Change | Result |
-|------|--------|--------|
-| 1 | Replaced `closestAngleCalculator` with `MathUtil.angleModulus` | No improvement (motor polarity mismatch now uncompensated) |
-| 2 | Added zero-speed deadband (0.01 m/s) | Fixed idle shimmy; shimmy returned during driving |
-| 3 | Switched to `ProfiledPIDController` (P=1.0) | Oscillation amplitude increased |
-| 4 | Reduced PID gain to P=0.25 | Smaller but faster oscillation |
-| 5 | Changed `optimize()` to use `lastAngle` instead of live encoder | Drive motors stabilized; turn motors still oscillating |
-| 6 | Reverted to simple proportional control (error/2pi * 1.6) | Matched 2025 effective gain; turn motors still oscillating |
-| 7 | Negated turn output: `turningMotor.set(-turnOutput)` | FL, FR, BL fixed; RR began oscillating |
-| 8 | Corrected RR turn motor polarity in REV Hardware Client | All four modules stable |
+All code changes occurred on branch `task/integration`.
+
+| Step | Commit | Change | Result |
+|------|--------|--------|--------|
+| 1 | [`606d557`](https://github.com/BLlakers/2026_Official/commit/606d5579a365e2fb8f456def9c3302b89db6d879) | Replaced `closestAngleCalculator` with `MathUtil.angleModulus`; added zero-speed deadband; added `(U)DesiredAngle` telemetry | Fixed idle shimmy; driving shimmy persisted (motor polarity mismatch now uncompensated) |
+| 2 | [`606d557`](https://github.com/BLlakers/2026_Official/commit/606d5579a365e2fb8f456def9c3302b89db6d879) | Same commit: introduced per-module drive `inverted` flag | Experimental; no effect on turn shimmy |
+| 3 | [`321bf63`](https://github.com/BLlakers/2026_Official/commit/321bf63d9bb5868c0ec8cfdfac65164acc1f4709) | Switched to `ProfiledPIDController`; added `lastAngle` tracking; removed `closestAngleCalculator` | Drive motors stabilized (no flip-flop); turn motors still oscillating |
+| 4 | [`4b7da7b`](https://github.com/BLlakers/2026_Official/commit/4b7da7bb47c059b6f2191a37f5a8693dbd4764ce) | Reverted to simple proportional control with `MathUtil.angleModulus`; negated turn output | FL, FR, BL fixed; RR began oscillating |
+| 5 | _(hardware)_ | Corrected RR turn motor polarity in REV Hardware Client | All four modules stable |
 
 ---
 

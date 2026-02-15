@@ -1,5 +1,5 @@
 During initial bring-up of the 2026 robot's swerve drivetrain, the team followed the
-standard calibration procedure for the MK4i swerve modules. The calibration steps
+standard calibration procedure for the MK4 swerve modules. The calibration steps
 themselves were executed correctly. The resulting behavior -- rapid shimmy/oscillation on
 three of four turn motors (FL, FR, BL), with RR stable -- was not a calibration error. It
 was caused by a combination of a subtle software bug inherited from the 2025 codebase and
@@ -14,7 +14,7 @@ team has a clear reference going forward.
 
 | Component          | Detail                                              |
 |--------------------|-----------------------------------------------------|
-| Swerve modules     | MK4i (Swerve Drive Specialties)                     |
+| Swerve modules     | MK4 (Swerve Drive Specialties)                     |
 | Drive motors       | NEO Vortex on REV SPARK Flex                        |
 | Turn motors        | NEO on REV SPARK MAX                                |
 | Turn encoders      | CTRE SRX Mag Encoder 1.2, wired to RoboRIO DIO via PWM (duty-cycle) |

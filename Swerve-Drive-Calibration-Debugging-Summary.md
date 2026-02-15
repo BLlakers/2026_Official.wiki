@@ -124,6 +124,43 @@ working around it in code.
 
 ---
 
+## How Issues 1 and 2 Were Entangled
+
+A natural question after debugging this is: was the real problem just the motor polarity
+all along? If the SPARK MAX controllers had been configured with uniform polarity from the
+start, would the 2025 `closestAngleCalculator` have worked fine?
+
+The answer is no. The calculator bug and the polarity mismatch were two independent errors
+that happened to cancel each other out. Fixing either one in isolation would have produced
+oscillation -- just for different reasons:
+
+| Motor polarity         | closestAngleCalculator (2025) | MathUtil.angleModulus (correct) |
+|------------------------|-------------------------------|---------------------------------|
+| Mismatched (as built)  | Works (two errors cancel)     | Oscillates (polarity error exposed) |
+| Corrected (REV client) | Oscillates (sign bug exposed) | Works (no errors)               |
+
+In 2025, the calculator's sign bug inverted the error direction in certain quadrant
+combinations. The motor polarity mismatch also inverted the physical response. Two
+inversions produced the correct net behavior -- the motor turned the right way despite both
+the software and the wiring being individually wrong.
+
+When the 2026 migration replaced the calculator with `MathUtil.angleModulus`, the software
+side became correct, but the hardware polarity mismatch was still present. One inversion
+remained, and the system oscillated. Negating the turn output (`-turnOutput`) corrected
+for the polarity mismatch explicitly.
+
+Had the team instead kept the old calculator and fixed only the motor polarity, the
+calculator's sign bug would have been exposed and the system would have oscillated for the
+opposite reason.
+
+The key takeaway: `closestAngleCalculator` was never correct. It should not be reused
+regardless of motor polarity configuration. `MathUtil.angleModulus` is the correct
+implementation. Motor polarity should be verified independently by manually spinning each
+turn motor in the REV Hardware Client and confirming that a positive input moves the
+encoder reading in the positive direction.
+
+---
+
 ## Issue 3: optimize() Flip-Flop Oscillation
 
 **Commit:** [`321bf63`](https://github.com/BLlakers/2026_Official/commit/321bf63d9bb5868c0ec8cfdfac65164acc1f4709) -- introduced `lastAngle` tracking, single encoder read per cycle, removed `closestAngleCalculator`

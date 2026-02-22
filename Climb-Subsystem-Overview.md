@@ -6,7 +6,7 @@ This document describes how the code supports our climb mechanism. It is intende
 
 Our climb uses a **2-stage telescoping arm** driven by a single NEO motor (CAN ID 12) on a SPARK MAX. A cord winds onto a spool to control the telescope.
 
-The second stage extends **upward** out of the first stage. A **top hook/catch** on the second stage grabs bars above the robot. Retraction first nests the two stages, then pulls the entire telescope assembly **upward through the robot frame** until the **passive ratcheting hooks** (mounted on the assembly at 6–9" above ground when stored) engage the bar.
+The second stage extends **upward** out of the first stage. A **top hook/catch** on the second stage grabs bars above the robot. Retraction first nests the two stages, then pulls the entire telescope assembly **upward through the robot frame** until the **passive ratcheting hooks** (mounted on the assembly at 10.5" above ground when stored) engage the bar.
 
 There is **no internal mechanical hardstop** between the stages. The first-stage spring provides higher resistance than the second stage — when hanging, the motor overcomes this spring to drive the assembly through the frame.
 
@@ -93,6 +93,7 @@ The NEO motor has a built-in **relative encoder**. Relative encoders lose their 
 |--------|--------|-------|
 | **A** | Climb to next bar | Retracts telescope (nests stages, then through frame). Hooks engage bar. Counter advances only on completion. |
 | **B** | Extend to next bar | Extends telescope upward so top hook reaches the next bar. Target varies by bar (bar 1 is the longest reach). |
+| **Back** | Manual re-home | Repeats the homing sequence on demand. Use if the encoder drifted or the auto-home didn't complete cleanly. Robot must be on the ground. |
 | **Left Bumper** (hold) | Manual retract | Hold to retract. Releases to hold. Cancels any running A/B command. |
 | **Right Bumper** (hold) | Manual extend | Hold to extend. Releases to hold. Cancels any running A/B command. |
 
@@ -117,13 +118,36 @@ The subsystem maintains a **bar counter** (0–3) that tracks how many bars have
 | 1 | Bar 2 extend (shorter) | Bar 2 engage |
 | 2 or 3 | Bar 3 extend | Bar 3 engage |
 
-The counter resets to 0 on every homing (i.e., at the start of every teleop period). It advances only after a successful A (climb) completion.
+The counter resets to 0 on every homing (i.e., at the start of every teleop period, and when the Back button is used). It advances only after a successful A (climb) completion.
 
 ---
 
-## Shuffleboard / Telemetry
+## AdvantageScope Visualization
 
-The following values are visible in Shuffleboard during a match or lab session:
+The climb publishes three **Pose3d polylines** to AdvantageScope via NetworkTables. Add these topics to a 3D field view to watch the mechanism animate in real time — both in simulation and on the real robot.
+
+| Topic | What it shows |
+|-------|--------------|
+| `Climb/Telescope` | 3-point line: vertical arm from frame floor → top hook, with horizontal catch tip |
+| `Climb/HookLeft` | L-shape: the forward passive hook (fore of telescope along robot X) |
+| `Climb/HookRight` | L-shape: the rear passive hook (aft of telescope along robot X) |
+
+### Two visual regimes
+
+The visualization tracks two physical phases using the encoder sign:
+
+| Encoder | What's happening | What you see |
+|---------|-----------------|-------------|
+| **Positive** (0 → bar1ExtendRotations) | Second stage extending upward | Telescope arm grows taller |
+| **Negative** (0 → bar1EngageRotations) | Assembly sliding through frame | Telescope tip descends; passive hooks remain fixed at 10.5" |
+
+At encoder = `BAR_1_ENGAGE_ROTATIONS` (−20.5), the telescope tip descends to **10.5" above ground**, aligning with the passive hook tips. This is achieved by deriving `MIN_TELESCOPE_LENGTH` from the spool/gear constants (see Key Constants Reference below).
+
+---
+
+## Telemetry
+
+The following values are published during a match or lab session:
 
 | Key | What it shows |
 |-----|--------------|
@@ -146,61 +170,56 @@ The following values are visible in Shuffleboard during a match or lab session:
   When the motor runs with positive output, the telescope should extend **upward**. If the arm moves the wrong way, set `inverted = true` in `ClimbSubsystem.java` → `configureMotor()`.
 
 - [ ] **Measure `GEAR_RATIO`** in `Constants.java → ClimbConstants`
-  The ratio between the motor shaft and the spool shaft. Check the CAD.
+  The ratio between the motor shaft and the spool shaft. Check the CAD. (Currently placeholder: 5.0)
 
 - [ ] **Measure `SPOOL_CIRCUMFERENCE_METERS`** in `Constants.java → ClimbConstants`
-  π × spool diameter in meters. Not directly used in position control, but good to have for future tuning.
+  π × spool diameter in meters. (Currently: 0.0635 m = 2.5" diameter)
 
 - [ ] **Confirm the homing behavior on a flat surface**
-  The homing routine retracts until the stages nest and the ground prevents further travel. Confirm that the current spike is reliable and repeatable. If the ground surface is too soft, homing may be inconsistent.
+  The homing routine retracts until the stages nest and the ground prevents further travel. Confirm that the current spike is reliable and repeatable.
 
 ### Build Team + Software (joint session needed)
 
 - [ ] **Tune `HOMING_CURRENT_THRESHOLD_AMPS`** (`Constants.java → ClimbConstants`, currently `15.0 A`)
   - Enable the climb subsystem (`ENABLE_CLIMB = true` in `Constants.java`)
-  - Watch `Climb/Motor/Current` in Shuffleboard while the arm slowly retracts during homing
+  - Watch `Climb/Motor/Current` while the arm slowly retracts during homing
   - Note the current value when the stages nest and the assembly bottoms out against the ground
   - Set `HOMING_CURRENT_THRESHOLD_AMPS` to a value **just below** that spike
 
-- [ ] **Measure `BAR_1_EXTEND_ROTATIONS`** (currently `50.0`, needs real value)
+- [ ] **Measure `BAR_1_EXTEND_ROTATIONS`** (currently `50.0` ⚠️ placeholder)
   - From stored position, extend until the top hook reaches bar 1 (27")
   - Note the encoder value and update the constant
 
-- [ ] **Measure `BAR_1_ENGAGE_ROTATIONS`** (currently `-30.0`, needs real value)
+- [ ] **Measure `BAR_1_ENGAGE_ROTATIONS`** (currently `-20.5` ⚠️ placeholder)
   - With top hook on bar 1, retract until passive hooks engage
-  - Note the encoder value (should be negative — past the stored zero)
+  - Note the encoder value (must be negative)
+  - **Also update `MIN_TELESCOPE_LENGTH`** after measuring — see formula in constants reference
 
-- [ ] **Measure `BAR_2_EXTEND_ROTATIONS`** (currently `35.0`, needs real value)
+- [ ] **Measure `BAR_2_EXTEND_ROTATIONS`** (currently `35.0` ⚠️ placeholder)
   - While hanging from bar 1, extend until top hook reaches bar 2
   - Should be less than bar 1 extend (shorter bar-to-bar distance)
 
-- [ ] **Measure `BAR_2_ENGAGE_ROTATIONS`** (currently `-30.0`, needs real value)
-  Same process as bar 1 engage.
+- [ ] **Measure `BAR_2_ENGAGE_ROTATIONS`** and **`BAR_3_ENGAGE_ROTATIONS`** (currently `-20.5` ⚠️ placeholder)
 
-- [ ] **Measure `BAR_3_EXTEND_ROTATIONS`** and `BAR_3_ENGAGE_ROTATIONS`
-  Same process as bar 2. Bar 3 extend should be similar to bar 2.
+- [ ] **Measure `BAR_3_EXTEND_ROTATIONS`** (currently `33.0` ⚠️ placeholder)
 
-- [ ] **Measure `AUTO_EXTEND_ROTATIONS`** and `AUTO_ENGAGE_ROTATIONS`**
+- [ ] **Measure `AUTO_EXTEND_ROTATIONS`** and **`AUTO_ENGAGE_ROTATIONS`** (currently `50.0` / `20.0` ⚠️ placeholder)
   - Auto extend should reach bar 1 (same as `BAR_1_EXTEND_ROTATIONS`)
   - Auto engage should lift just off the ground (may be positive — partial retract, not full hook engagement)
 
 - [ ] **Tune `POSITION_TOLERANCE_ROTATIONS`** (currently `1.0 rotation`)
-  Controls how close to a setpoint is "close enough." Start at 1.0 and tighten if needed.
 
-- [ ] **Tune `EXTEND_UP_SPEED`** (currently `0.4`)
-  Controls how fast the arm extends upward toward the next bar.
-
-- [ ] **Tune `RETRACT_SPEED`** (currently `-0.4`)
-  Controls how fast the arm retracts during a climb. Too fast risks shock-loading the hooks. Note: the first-stage spring provides additional resistance during the through-frame phase.
+- [ ] **Tune `EXTEND_UP_SPEED`** (currently `1.0`) and **`RETRACT_SPEED`** (currently `-1.0`)
 
 - [ ] **Tune `HOMING_SPEED`** (currently `-0.15`)
-  The slow retract speed used during homing. Must be slow enough to not slam but fast enough to complete in 2–3 seconds.
+  Must be slow enough to not slam but fast enough to complete in 2–3 seconds.
 
 ### Drive Team
 
 - [ ] **Practice the B → A → B → A climb cycle** and confirm the button scheme is intuitive
 - [ ] **Agree on final button layout** — current assignments are placeholders, remap as needed
-- [ ] **Know the homing behavior**: When teleop starts, the arm will retract on its own for a few seconds to home. Don't panic — this is expected.
+- [ ] **Know the homing behavior**: When teleop starts, the arm will retract on its own for a few seconds to home. This is expected.
+- [ ] **Know the Back button**: If the climb drifts or homing didn't complete cleanly, press Back while the robot is on the ground to re-home.
 - [ ] **Understand the auto → teleop transition**: If we climbed in auto, the robot will extend back down at teleop start before homing. There will be a few seconds of arm movement before the robot is drive-ready.
 
 ---
@@ -212,41 +231,56 @@ All tunable values live in `Constants.java` under `ClimbConstants`:
 | Constant | Current value | Meaning |
 |----------|--------------|---------|
 | `MOTOR_ID` | `12` | CAN ID of the winch motor (SPARK MAX) |
-| `EXTEND_UP_SPEED` | `0.4` | Motor speed for extending upward |
-| `RETRACT_SPEED` | `-0.4` | Motor speed for retracting (nesting + through frame) |
+| `GEAR_RATIO` | `5.0` ⚠️ | Motor-to-spool gear ratio — needs measurement |
+| `SPOOL_CIRCUMFERENCE_METERS` | `0.0635 m` | Spool cord travel per revolution (2.5" diameter) |
+| `EXTEND_UP_SPEED` | `1.0` | Motor speed for extending upward |
+| `RETRACT_SPEED` | `-1.0` | Motor speed for retracting (nesting + through frame) |
 | `HOMING_SPEED` | `-0.15` | Slow retract speed for homing |
 | `MOTOR_CURRENT_LIMIT` | `40 A` | SPARK MAX smart current limit |
 | `HOMING_CURRENT_THRESHOLD_AMPS` | `15.0 A` | Current spike that signals ground-contact hardstop |
 | `STORED_POSITION_ROTATIONS` | `0.0` | Encoder value at stored/nested state (homing reference) |
-| `BAR_1_EXTEND_ROTATIONS` | `50.0` | ⚠️ Placeholder — extend to reach bar 1 from ground |
-| `BAR_1_ENGAGE_ROTATIONS` | `-30.0` | ⚠️ Placeholder — retract to engage hooks on bar 1 |
-| `BAR_2_EXTEND_ROTATIONS` | `35.0` | ⚠️ Placeholder — extend to reach bar 2 from bar 1 |
-| `BAR_2_ENGAGE_ROTATIONS` | `-30.0` | ⚠️ Placeholder — retract to engage hooks on bar 2 |
-| `BAR_3_EXTEND_ROTATIONS` | `35.0` | ⚠️ Placeholder — extend to reach bar 3 from bar 2 |
-| `BAR_3_ENGAGE_ROTATIONS` | `-30.0` | ⚠️ Placeholder — retract to engage hooks on bar 3 |
-| `AUTO_EXTEND_ROTATIONS` | `50.0` | ⚠️ Placeholder — auto extend to bar 1 |
-| `AUTO_ENGAGE_ROTATIONS` | `20.0` | ⚠️ Placeholder — auto partial retract (lift off ground) |
+| `BAR_1_EXTEND_ROTATIONS` | `50.0` ⚠️ | Extend to reach bar 1 from ground |
+| `BAR_1_ENGAGE_ROTATIONS` | `-20.5` ⚠️ | Retract to engage hooks on bar 1 |
+| `BAR_2_EXTEND_ROTATIONS` | `35.0` ⚠️ | Extend to reach bar 2 from bar 1 |
+| `BAR_2_ENGAGE_ROTATIONS` | `-20.5` ⚠️ | Retract to engage hooks on bar 2 |
+| `BAR_3_EXTEND_ROTATIONS` | `33.0` ⚠️ | Extend to reach bar 3 from bar 2 |
+| `BAR_3_ENGAGE_ROTATIONS` | `-20.5` ⚠️ | Retract to engage hooks on bar 3 |
+| `AUTO_EXTEND_ROTATIONS` | `50.0` ⚠️ | Auto extend to bar 1 |
+| `AUTO_ENGAGE_ROTATIONS` | `20.0` ⚠️ | Auto partial retract (lift off ground) |
 | `POSITION_TOLERANCE_ROTATIONS` | `1.0` | Acceptable error at a setpoint |
 
-> ⚠️ Values marked as "Placeholder" will cause the robot to stop at the wrong height until they are measured and updated. **Do not attempt a full match climb with placeholder values.**
+> ⚠️ Values marked ⚠️ are placeholders and will cause the robot to stop at the wrong height until measured. **Do not attempt a full match climb with placeholder values.**
+
+### Visualization constants (AdvantageScope only — do not affect motor behaviour)
+
+| Constant | Value | Meaning |
+|----------|-------|---------|
+| `MAX_TELESCOPE_LENGTH` | `0.718 m` | Arm length at full upward extension (28.25") |
+| `MIN_TELESCOPE_LENGTH` | `0.4771 m` | Derived so telescope tip = 10.5" at `BAR_1_ENGAGE_ROTATIONS` |
+| `HOOK_MOUNT_HEIGHT_METERS` | `0.2667 m` | Passive hook tip height above ground (10.5") |
+| `SIDE_HOOK_HORIZONTAL_LENGTH` | `0.100 m` | Length of the L-shape horizontal portion of each passive hook |
+| `HOOK_OFFSET_METERS` | `0.100 m` | Fore/aft distance from telescope to each passive hook ⚠️ needs measurement |
+| `TELESCOPE_SIDE_OFFSET_METERS` | `0.340 m` | Lateral position of telescope from robot center ⚠️ needs measurement |
+
+> `MIN_TELESCOPE_LENGTH` derivation: `hookHeight − 0.05 + |BAR_1_ENGAGE_ROTATIONS| × SPOOL_CIRCUMFERENCE / GEAR_RATIO`
+> = 0.2667 − 0.05 + 20.5 × 0.0635 / 5.0 = **0.4771 m**
+> Re-derive this value after measuring the real engage rotations and gear ratio.
 
 ---
 
 ## Questions / Assumptions to Verify
 
-The following are assumptions the code makes that the build team should confirm:
-
 1. **Does the motor direction match the convention?**
    Positive output = telescope extends upward, negative output = telescope retracts. If the motor is wired backwards, `inverted` must be set in `configureMotor()`.
 
 2. **Is the ground-contact homing reliable on different surfaces?**
-   The homing routine detects a current spike when the assembly bottoms out against the ground. This depends on the ground being firm enough to produce a stall. If the robot homes on carpet vs. hard floor, the spike may differ — tune the threshold for the worst case.
+   The homing routine detects a current spike when the assembly bottoms out against the ground. Tune the threshold for the worst-case surface (usually carpet).
 
 3. **Does the first-stage spring provide enough resistance for reliable through-frame travel?**
-   When hanging, the motor must overcome the first-stage spring to drive the assembly through the frame. If the spring is too stiff, the motor may struggle or overheat. If too soft, the assembly may travel through the frame too easily and overshoot the engage setpoint.
+   When hanging, the motor must overcome the first-stage spring to drive the assembly through the frame. If the spring is too stiff, the motor may struggle; if too soft, the assembly may overshoot the engage setpoint.
 
 4. **Are the passive hooks reliable at different retraction speeds?**
-   The code targets a fixed encoder setpoint for engagement. If the hooks catch at slightly different positions depending on speed, `POSITION_TOLERANCE_ROTATIONS` may need to be wider, or retract speed may need to slow near the target.
+   If the hooks catch at slightly different positions depending on speed, `POSITION_TOLERANCE_ROTATIONS` may need to be wider, or retract speed may need to slow near the target.
 
 5. **Is the top hook/catch reliable at different approach speeds?**
-   The extend command drives the telescope upward at `EXTEND_UP_SPEED`. If the top hook doesn't reliably grab the bar at this speed, it may need to slow down as it approaches the bar.
+   The extend command drives the telescope upward at `EXTEND_UP_SPEED`. If the top hook doesn't reliably grab the bar, it may need to slow down as it approaches the bar height.

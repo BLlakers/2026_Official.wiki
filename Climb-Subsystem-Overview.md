@@ -4,7 +4,7 @@ This document describes how the code supports our climb mechanism. It is intende
 
 ## Mechanism Summary
 
-Our climb uses a **2-stage telescoping arm** driven by a single NEO motor (CAN ID 12) on a SPARK MAX. A cord winds onto a spool to control the telescope.
+Our climb uses a **2-stage telescoping arm** driven by a single NEO motor (CAN ID 12) on a SPARK MAX. A cord winds onto a spool to control the telescope. A second NEO motor may be added in order to imporve performance.
 
 The second stage extends **upward** out of the first stage. A **top hook/catch** on the second stage grabs bars above the robot. Retraction first nests the two stages, then pulls the entire telescope assembly **upward through the robot frame** until the **passive ratcheting hooks** (mounted on the assembly at 10.5" above ground when stored) engage the bar.
 
@@ -170,7 +170,7 @@ The following values are published during a match or lab session:
   When the motor runs with positive output, the telescope should extend **upward**. If the arm moves the wrong way, set `inverted = true` in `ClimbSubsystem.java` → `configureMotor()`.
 
 - [ ] **Measure `GEAR_RATIO`** in `Constants.java → ClimbConstants`
-  The ratio between the motor shaft and the spool shaft. Check the CAD. (Currently placeholder: 5.0)
+  The ratio between the motor shaft and the spool shaft. Check the CAD. (Currently placeholder: 5.0. Realistically a 30:1 ratio will be used.)
 
 - [ ] **Measure `SPOOL_CIRCUMFERENCE_METERS`** in `Constants.java → ClimbConstants`
   π × spool diameter in meters. (Currently: 0.0635 m = 2.5" diameter)

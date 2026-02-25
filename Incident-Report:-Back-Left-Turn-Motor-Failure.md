@@ -151,9 +151,9 @@ The drive motor output calculation was dividing by `turnMotorMaxSpeed` (12.5 ft/
 
 `turnMotorCurrentLimit` is now a field on `SwerveModuleContext` (default 25 A). `assembleTurnMotorConfig()` reads it via `context.getTurnMotorCurrentLimit()`. Individual modules can override the limit through the builder if needed without touching `SwerveModule` internals.
 
-### P gain comment not updated
+### ~~P gain comment not updated~~ *(fixed)*
 
-The comment on `SwerveModule.java:176` still reads *"gain of 1.6"* while the code uses 3. With the output clamp now in place, the effective gain behavior is documented in the comment on line 180. The original comment should be updated to reflect the current implementation.
+Comment updated to reflect gain of 3 with ±60% clamp, and references `NEO_MOTOR_SMOKE_EVENT.md` for rationale. The stale "gain of 1.6" wording and the `// Smoked` commented-out line have been removed.
 
 ### BL encoder health verification
 

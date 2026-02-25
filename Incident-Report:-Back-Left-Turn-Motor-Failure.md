@@ -143,19 +143,13 @@ private double turnMotorMaxSpeed  = Units.feetToMeters(Constants.MAX_TURN_MOTOR_
 
 ## 5. Open Items
 
-### Drive motor percent uses wrong max speed (`SwerveModule.java:189`)
+### ~~Drive motor percent uses wrong max speed (`SwerveModule.java:189`)~~ *(fixed)*
 
-The drive motor output calculation currently reads:
+The drive motor output calculation was dividing by `turnMotorMaxSpeed` (12.5 ft/s) instead of `driveMotorMaxSpeed` (14.25 ft/s). Kinematics produces wheel speeds up to 14.25 ft/s, so anything above 12.5 ft/s overflowed to >100% and clamped — compressing the top ~12.5% of the speed range against the ceiling. Fixed by switching to `context.getDriveMotorMaxSpeed()`, which is already present on `SwerveModuleContext`.
 
-```java
-double driveMotorPercentPower = desiredState.speedMetersPerSecond / this.context.getTurnMotorMaxSpeed();
-```
+### ~~Turn motor current limit is not configurable per-module~~ *(fixed)*
 
-This divides by `turnMotorMaxSpeed` (12.5 ft/s) rather than `driveMotorMaxSpeed` (14.25 ft/s). Kinematics produces wheel speeds up to 14.25 ft/s, so any commanded speed above 12.5 ft/s causes this to exceed 1.0 and clamp to 100% — compressing the top ~12.5% of the speed range against the ceiling. The drive does not misbehave at normal speeds, but the response is non-linear near maximum. This should be corrected to use `context.getDriveMotorMaxSpeed()`, which requires either passing `driveMotorMaxSpeed` through `SwerveModuleContext` or reading it directly from `Constants`.
-
-### Turn motor current limit is not configurable per-module
-
-`assembleTurnMotorConfig()` hardcodes `smartCurrentLimit(25)` with a `// TODO: Lift into context` comment. The current limit should be promoted to `SwerveModuleContext` so it can be tuned per-module and adjusted from `DrivetrainContext` defaults without touching `SwerveModule` internals.
+`turnMotorCurrentLimit` is now a field on `SwerveModuleContext` (default 25 A). `assembleTurnMotorConfig()` reads it via `context.getTurnMotorCurrentLimit()`. Individual modules can override the limit through the builder if needed without touching `SwerveModule` internals.
 
 ### P gain comment not updated
 
@@ -187,4 +181,4 @@ A turn motor sustaining output above ~30% at zero commanded speed is an immediat
 | Single `maxSpeed` used for both drive and turn (`b7851e1`) | Raised turn angular demand by ~14%; incorrect motor normalization | Split into `driveMotorMaxSpeed` / `turnMotorMaxSpeed` |
 | Module radius reduction (`e6722f7`) combined with above | Raised turn angular demand a further ~12% | Correctly scoped to turn path |
 | No turn motor current limiting | Missing safeguard — allowed stall-adjacent current indefinitely | `smartCurrentLimit(25)` now configured |
-| Drive motor percent using turn max speed | Latent bug — top 12% of drive range clips to 100% | Open — requires `SwerveModuleContext` change |
+| Drive motor percent using turn max speed | Latent bug — top 12% of drive range clips to 100% | Fixed — `context.getDriveMotorMaxSpeed()` |

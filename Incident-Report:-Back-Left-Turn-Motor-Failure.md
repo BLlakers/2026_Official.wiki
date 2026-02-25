@@ -1,7 +1,8 @@
-- **Date:** 2026-02-24
-- **Robot:** BL Lakers 2026 FRC Robot — Team 2534
-- **Component:** Back Left (BL) swerve module turn motor (NEO)
-- **Status:** Motor replaced; root cause analysis complete
+# Incident Report: Back Left Turn Motor Failure
+**Date:** 2026-02-24
+**Robot:** BL Lakers 2026 FRC Robot — Team 2534
+**Component:** Back Left (BL) swerve module turn motor (NEO)
+**Status:** Motor replaced; root cause analysis complete; primary remediations applied
 
 ---
 
@@ -15,153 +16,175 @@ When the driver increased the drive speed input, the BL turn motor began spinnin
 
 ## 2. Contributing Commits
 
-### `b7851e114f` — *"redid encoder offset constants, increased max speed, and changed P turning error"*  (2026-02-17)
+### `b7851e114f` — *"redid encoder offset constants, increased max speed, and changed P turning error"* (2026-02-17)
 
-This commit introduced two changes directly relevant to the failure:
+This commit made three changes relevant to the failure.
 
-#### 2a. P gain increase: `× 1.6` → `× 3`  (`SwerveModule.java`)
+#### 2a. P gain increase: `× 1.6` → `× 3` (`SwerveModule.java`)
 
-The turn control formula is a manual open-loop proportional controller:
+The turn control is a manual open-loop proportional controller:
 
 ```java
-double angleError = MathUtil.angleModulus(desiredState.angle.getRadians() - currentAngle.getRadians());
-double turnOutput = (angleError / TOTAL_ROTATIONAL_RANGE) * 3;  // was 1.6
-this.turningMotor.set(-turnOutput);
+double turnOutput = (angleError / TOTAL_ROTATIONAL_RANGE) * 3;
 ```
 
-`MathUtil.angleModulus` clamps `angleError` to `[-π, π]` (max ±180°). The saturation math before and after the change:
+`MathUtil.angleModulus` clamps `angleError` to `[-π, π]` (max ±180°). The effect of the gain change on maximum possible output:
 
 | Gain | Max possible output | Saturates at 100% when error exceeds |
 |------|--------------------|-----------------------------------------|
 | 1.6  | `(π / 2π) × 1.6 = **0.80**` (80%) | Never — 80% is the hard ceiling |
 | 3.0  | `(π / 2π) × 3.0 = 1.5` → clamped to **100%** | **~120°** |
 
-**Before this change, the turn motor could never be driven above 80% output by the proportional controller, regardless of angle error.** After the change, any error exceeding 120° saturates the motor at 100% for as long as the error persists.
+With the old gain, the turn motor could never be driven above 80% output by proportional control alone, regardless of error magnitude. With gain 3, any error exceeding 120° saturates the motor at 100% for as long as the error persists. This is the most direct software cause of the failure.
 
-Additionally, note that the comment on line 190 still reads *"gain of 1.6"* — it was not updated when the value was changed, suggesting this was an experimental change that was not formally validated.
+#### 2b. `maxSpeed` increased: 12.5 ft/s → 14.25 ft/s (`DrivetrainContext`)
 
-#### 2b. `maxSpeed` increase: 12.5 ft/s → 14.25 ft/s (`DrivetrainContext`)
+At the time of this commit, `DrivetrainContext` had a single `maxSpeed` field that served two distinct purposes:
 
-At the time of the commit, `DrivetrainContext` had a single `maxSpeed` field that was used both for:
-1. Scaling drive kinematics (how fast the robot can translate)
-2. Computing `getMaxTurnAngularSpeed()`, which feeds `SwerveDriveCommand` to scale the driver's rotation input
+1. **Drive kinematics** — the maximum translational speed passed to `SwerveDriveCommand` and `desaturateWheelSpeeds`
+2. **Turn angular speed** — the numerator in `getMaxTurnAngularSpeed()`, which scales the driver's rotation input
 
-Raising this value increased the angular velocity commanded to the drivetrain by ~14%, meaning the driver's rotation stick produced more aggressive module angle demands per unit input.
+These two purposes call for different values. The drive motors are NEO Vortex (SparkFlex) and can sustain 14.25 ft/s. The turn motors are NEO (SparkMax) and their safe operating speed corresponds to 12.5 ft/s. When the commit raised the single shared value to match the faster drive motor, it inadvertently increased the maximum robot rotation speed commanded to all four turn motors by ~14%.
 
-There was also a latent inconsistency: `SwerveModule.DRIVE_MAX_SPEED` remained hardcoded to 12.5 ft/s, meaning any wheel speed requested above 12.5 ft/s would silently overflow to 100% drive motor output. *(This has since been corrected by splitting the field into `driveMotorMaxSpeed` and `turnMotorMaxSpeed`.)*
+#### 2c. `DRIVE_MAX_SPEED` inconsistency
+
+`SwerveModule` contained a hardcoded `DRIVE_MAX_SPEED = 12.5 ft/s` static constant used to convert `desiredState.speedMetersPerSecond` into a motor percent output. Because kinematics was now producing wheel speeds up to 14.25 ft/s, the module-level calculation would overflow to values above 1.0 at high commanded speeds, silently clamping the drive motor to 100% at only ~87% of max speed. This was a secondary effect not directly involved in the turn motor failure.
 
 ---
 
-### `e6722f7ed8` — *"adjust swerve position constants for 110"*  (2026-02-23)
+### `e6722f7ed8` — *"adjust swerve position constants for 110"* (2026-02-23)
 
-Reduced all module location radii from 0.285 m to 0.2533 m:
+Reduced all module location radii: `0.285 m → 0.2533 m`.
 
-```
-SMBackLeftLocation: (-0.285, 0.285) → (-0.2533, 0.2533)
-```
+`getMaxTurnAngularSpeed()` divides `maxSpeed` by `SMBackLeftLocation.getNorm()`. The smaller radius increases the computed angular speed:
 
-`getMaxTurnAngularSpeed()` divides `maxSpeed` by the norm of `SMBackLeftLocation`. The smaller radius increases the computed `maxTurnAngularSpeed`:
+| State | `maxSpeed` | Norm | `maxTurnAngularSpeed` |
+|-------|-----------|------|-----------------------|
+| Before `b7851e1` | 3.81 m/s | 0.4031 m | **9.45 rad/s** |
+| After `b7851e1` only | 4.34 m/s | 0.4031 m | **10.78 rad/s** |
+| After both commits | 4.34 m/s | 0.3582 m | **12.12 rad/s** |
 
-| State | maxSpeed (ft/s) | Norm (m) | maxTurnAngularSpeed (rad/s) |
-|-------|----------------|----------|-----------------------------|
-| Before `b7851e1` | 12.5 (3.81 m/s) | 0.4031 | **9.45** |
-| After `b7851e1` only | 14.25 (4.34 m/s) | 0.4031 | **10.78** |
-| After both commits | 14.25 (4.34 m/s) | 0.3582 | **12.12** |
-
-Cumulatively, the two commits raised the maximum robot rotation speed fed to kinematics by **~28%**, increasing the angle correction demands placed on all four turn motors during driver rotation inputs.
+Across the two commits, the maximum robot rotation speed fed to kinematics grew by **~28%**, increasing the angle correction demands placed on all four turn motors under driver rotation inputs.
 
 ---
 
 ## 3. Root Cause Analysis
 
-The failure was caused by the **convergence of a pre-existing hardware condition and two software changes** that together raised the thermal load on the BL turn motor beyond its sustainable limit.
+The failure was the convergence of a pre-existing hardware fault with two software changes that raised the thermal load on the BL turn motor beyond what it could sustain.
 
-### 3a. Pre-existing hardware condition (primary trigger)
+### 3a. Pre-existing hardware condition (trigger)
 
-The BL module was observed **slowly and continuously spinning** before the driver increased speed. This is definitive evidence of a module that could not converge on a target angle. Likely causes include:
+The BL module's slow, continuous spin before the driver increased speed is definitive evidence the module could not converge on a target angle. Likely causes include an incorrect absolute encoder offset for BL, an intermittent or noisy PWM encoder signal on the BL DIO channel, or mechanical binding. The other three modules were not affected.
 
-- Incorrect or drifted absolute encoder offset for the BL module
-- Intermittent/noisy PWM encoder signal on the BL DIO channel
-- Mechanical binding or friction preventing the module from reaching its target
-
-With the old gain of 1.6, this persistent error would have produced a continuous motor output of at most **0.8 × (error fraction)** — uncomfortable, but potentially not immediately destructive on its own.
+With the old gain of 1.6, this persistent error would have produced a continuous turn motor output of at most 80% — high but potentially not immediately destructive.
 
 ### 3b. P gain change removed the 80% output ceiling (amplifier)
 
-With gain changed to 3, a persistent angle error of 120° or more causes **100% continuous turn motor output**. The NEO motor at 100% output and near-zero rotational speed (stalled or near-stalled against a bad encoder) draws significantly elevated current — potentially approaching stall current (~80–100 A before protection). Without any software or hardware current limiting configured on the turn motor SPARK MAX, there was **no mechanism to reduce or interrupt this current draw**.
+With gain 3, a persistent angle error above 120° drives the turn motor to 100% continuous output. A NEO at 100% output while near-stalled (fighting a bad encoder) draws significantly elevated current — potentially approaching stall current (~80–100 A). No `smartCurrentLimit` was configured on the turn motor SPARK MAX, so nothing interrupted this current draw.
 
-### 3c. Speed increase raised correction demands (accelerant)
+### 3c. Speed increase raised rotation demands (accelerant)
 
-When the driver increased the drive speed, kinematics began commanding larger, faster wheel angle corrections across all modules. For the three healthy modules this was normal operation. For the BL module — which was already fighting a persistent error — the demanded target angle shifted substantially, driving the error well past 120° and locking the motor at 100% output. The motor could not recover, could not converge, and sustained maximum current draw until thermal failure.
+When the driver increased drive speed, kinematics began demanding larger, faster wheel angle corrections. For the three healthy modules this was within normal operating range. For BL, which was already fighting a persistent error, the demanded target shifted substantially, driving the error well past 120° and locking the motor at 100% output continuously.
 
-### 3d. No hardware or software current protection (absence of last-resort safeguard)
+### 3d. No hardware or software current protection (missing safeguard)
 
-A search of the codebase confirms **no `smartCurrentLimit` or `secondaryCurrentLimit` is configured on any turn motor SPARK MAX**. The drive motors receive a full `SparkFlexConfig` (including `IdleMode.kBrake`), but `assembleTurnMotorConfig()` does not exist — the turn motor is configured solely by `kResetSafeParameters` defaults. REV's default smart current limit for a SPARK MAX with a NEO is not guaranteed to be appropriately sized for this application at sustained near-stall operation.
+No `smartCurrentLimit` or `secondaryCurrentLimit` was configured on the turn motor SPARK MAX. The drive motor received a full `SparkFlexConfig`, but turn motor configuration was missing entirely — relying on REV firmware defaults, which are not calibrated for sustained near-stall operation in this application.
 
 ---
 
-## 4. Recommended Remediations
+## 4. Remediations Applied
 
-### P1 — Add turn motor current limiting *(critical — implement before next powered test)*
+### Applied: Turn motor current limiting (`SwerveModule.java`)
 
-The turn motor SPARK MAX must have a smart current limit configured. This is the single most important protection against a recurrence. A value of 20–30 A is appropriate for swerve turn motors; it will not impair normal operation but will prevent thermal runaway during fault conditions.
+A dedicated `assembleTurnMotorConfig()` method now configures the turn motor SPARK MAX on startup, mirroring the existing `assembleDriveMotorConfig()` pattern:
 
 ```java
-// In a new assembleTurnMotorConfig() method in SwerveModule.java:
-SparkMaxConfig config = new SparkMaxConfig();
-config.idleMode(IdleMode.kBrake);
-config.smartCurrentLimit(25);          // sustained limit
-config.secondaryCurrentLimit(40);      // instantaneous spike limit
+private SparkMaxConfig assembleTurnMotorConfig() {
+    SparkMaxConfig config = new SparkMaxConfig();
+    config.smartCurrentLimit(25); // TODO: Lift into context
+    config.idleMode(IdleMode.kBrake); // TODO: Consider kBrake... should use coast instead?
+    return config;
+}
 ```
 
-The turn motor should then be configured analogously to the drive motor, with `.configure(...)` called in the constructor.
+The `smartCurrentLimit(25)` caps sustained current at 25 A. This is the most important safeguard — it ensures no future encoder fault or runaway proportional error can sustain motor-damaging current draw regardless of commanded output.
 
-### P2 — Clamp turn output to a safe maximum *(high priority)*
-
-Even with hardware current limiting, a software output cap provides an additional layer of protection and makes behavior more predictable:
+### Applied: Turn output clamped to 60% (`SwerveModule.java`)
 
 ```java
+// NOTE: Clamped to 60% after smoke event
 double turnOutput = MathUtil.clamp((angleError / TOTAL_ROTATIONAL_RANGE) * 3, -0.6, 0.6);
+
+// Smoked
+// double turnOutput = (angleError / TOTAL_ROTATIONAL_RANGE) * 3;
 ```
 
-A 60% cap still provides fast, responsive turning under normal conditions and would have kept the motor significantly cooler during the fault.
+The 60% ceiling provides a second layer of protection at the software level, reducing thermal load under fault conditions even before the hardware current limit engages. Normal turning with small angle errors is unaffected — a 60° error (moderate correction) produces ~33% output; the cap only engages for errors above ~120°.
 
-### P3 — Reconcile the P gain and its comment *(medium priority)*
+### Applied: Drive/turn max speed split (`DrivetrainContext`, `Constants`)
 
-The comment on `SwerveModule.java:190` still reads *"gain of 1.6"* while the code uses 3. Either:
-- **Revert to 1.6**, which was the validated 2025 value and naturally caps output at 80%, or
-- **Retain 3** with a documented rationale, updated comment, and confirmed safe behavior under the new output clamp from P2.
+The single `maxSpeed` field has been replaced with two purpose-specific constants in `Constants.java`:
 
-The gain should not remain at 3 without the output clamp from P2 in place.
+```java
+public static final double MAX_DRIVE_MOTOR_SPEED = 14.25;  // NEO Vortex (SparkFlex) — ft/s
+public static final double MAX_TURN_MOTOR_SPEED  = 12.5;   // NEO (SparkMax) — ft/s
+```
 
-### P4 — Investigate the BL encoder health before returning to practice *(required)*
+`DrivetrainContext` now holds separate fields for each:
 
-The slow-spinning behavior before the event indicates the BL module's encoder or offset may still be incorrect on the replacement motor. Before the next drive session:
+```java
+private double driveMotorMaxSpeed = Units.feetToMeters(Constants.MAX_DRIVE_MOTOR_SPEED);
+private double turnMotorMaxSpeed  = Units.feetToMeters(Constants.MAX_TURN_MOTOR_SPEED);
+```
 
-1. Verify `blTurnEncoderOffset` (currently `6.056`) against a fresh physical measurement with the replacement motor installed.
-2. Check the BL PWM encoder cable and DIO channel connection for secure seating and absence of damage.
-3. On first enable, observe `Drivetrain/Swerve Module/Back Left/Turn/AngleError` in telemetry — at rest with zero driver input, this value should be near 0. A sustained non-zero value indicates the offset or encoder is still wrong.
+`getMaxTurnAngularSpeed()` now correctly divides `turnMotorMaxSpeed` (12.5 ft/s) by the module radius, so the driver's rotation input is scaled to the NEO's operating envelope rather than the Vortex's. `SwerveDriveCommand` and `desaturateWheelSpeeds` continue to use `driveMotorMaxSpeed` (14.25 ft/s) for translational motion, which is correct.
 
-### P5 — Monitor `Turn/OutputPercent` telemetry during calibration *(process)*
+---
 
-All six turn telemetry values are already published at `TelemetryLevel.MATCH`:
+## 5. Open Items
+
+### Drive motor percent uses wrong max speed (`SwerveModule.java:189`)
+
+The drive motor output calculation currently reads:
+
+```java
+double driveMotorPercentPower = desiredState.speedMetersPerSecond / this.context.getTurnMotorMaxSpeed();
+```
+
+This divides by `turnMotorMaxSpeed` (12.5 ft/s) rather than `driveMotorMaxSpeed` (14.25 ft/s). Kinematics produces wheel speeds up to 14.25 ft/s, so any commanded speed above 12.5 ft/s causes this to exceed 1.0 and clamp to 100% — compressing the top ~12.5% of the speed range against the ceiling. The drive does not misbehave at normal speeds, but the response is non-linear near maximum. This should be corrected to use `context.getDriveMotorMaxSpeed()`, which requires either passing `driveMotorMaxSpeed` through `SwerveModuleContext` or reading it directly from `Constants`.
+
+### Turn motor current limit is not configurable per-module
+
+`assembleTurnMotorConfig()` hardcodes `smartCurrentLimit(25)` with a `// TODO: Lift into context` comment. The current limit should be promoted to `SwerveModuleContext` so it can be tuned per-module and adjusted from `DrivetrainContext` defaults without touching `SwerveModule` internals.
+
+### P gain comment not updated
+
+The comment on `SwerveModule.java:176` still reads *"gain of 1.6"* while the code uses 3. With the output clamp now in place, the effective gain behavior is documented in the comment on line 180. The original comment should be updated to reflect the current implementation.
+
+### BL encoder health verification
+
+The slow-spinning behavior that triggered this event indicates a persistent angle error in the BL module. Before returning to full practice, verify `blTurnEncoderOffset` against a fresh physical measurement with the replacement motor installed. On first enable, observe `Drivetrain/Swerve Module/Back Left/Turn/AngleError` in telemetry — it should read near 0 at rest with zero driver input.
+
+### Dashboard monitoring during calibration
+
+During any future calibration session on blocks, the following telemetry keys should be visible on a dashboard widget before increasing speed:
 
 ```
 Drivetrain/Swerve Module/<name>/Turn/OutputPercent
 Drivetrain/Swerve Module/<name>/Turn/AngleError
 ```
 
-During any future calibration session on blocks, these values should be on a visible dashboard widget. A turn motor running at sustained output above ~30% at zero commanded speed is an immediate flag to stop and investigate before increasing speed.
+A turn motor sustaining output above ~30% at zero commanded speed is an immediate flag to stop and investigate.
 
 ---
 
-## 5. Summary
+## 6. Summary
 
-| Factor | Contribution |
-|--------|-------------|
-| Persistent BL angle error (encoder/offset issue) | Root trigger — module could not converge |
-| P gain 1.6 → 3 (`b7851e1`) | **Primary amplifier** — raised max continuous output from 80% to 100% |
-| maxSpeed 12.5 → 14.25 ft/s (`b7851e1`) + module radius reduction (`e6722f7`) | Secondary amplifier — increased rotation demand by ~28% |
-| No turn motor current limiting | Missing safeguard — allowed motor to run at stall-adjacent current indefinitely |
-
-Both commits contributed. The P gain change in `b7851e1` is the most directly responsible code change. With the old gain of 1.6, the same hardware fault would have produced at most 80% sustained output — potentially survivable long enough to notice and stop. With gain 3 and no current protection, the motor had no path to survival once the fault occurred and speed was increased.
+| Factor | Contribution | Status |
+|--------|-------------|--------|
+| Persistent BL angle error (encoder/offset) | Root trigger | Investigate at next session |
+| P gain `× 1.6` → `× 3` (`b7851e1`) | Primary amplifier — raised max turn output from 80% to 100% | Output now clamped to 60% |
+| Single `maxSpeed` used for both drive and turn (`b7851e1`) | Raised turn angular demand by ~14%; incorrect motor normalization | Split into `driveMotorMaxSpeed` / `turnMotorMaxSpeed` |
+| Module radius reduction (`e6722f7`) combined with above | Raised turn angular demand a further ~12% | Correctly scoped to turn path |
+| No turn motor current limiting | Missing safeguard — allowed stall-adjacent current indefinitely | `smartCurrentLimit(25)` now configured |
+| Drive motor percent using turn max speed | Latent bug — top 12% of drive range clips to 100% | Open — requires `SwerveModuleContext` change |

@@ -1,7 +1,7 @@
-**Date:** 2026-02-24
-**Robot:** BL Lakers 2026 FRC Robot — Team 2534
-**Component:** Back Left (BL) swerve module turn motor (NEO)
-**Status:** Motor replaced; root cause analysis complete
+- **Date:** 2026-02-24
+- **Robot:** BL Lakers 2026 FRC Robot — Team 2534
+- **Component:** Back Left (BL) swerve module turn motor (NEO)
+- **Status:** Motor replaced; root cause analysis complete
 
 ---
 

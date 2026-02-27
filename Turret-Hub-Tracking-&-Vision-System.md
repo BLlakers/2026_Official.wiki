@@ -17,6 +17,7 @@ quad-camera vision system (`frc.robot.subsystems.vision`).
 10. [How to View It In Sim](#10-how-to-view-it-in-sim)
 11. [Configuration and Tuning](#11-configuration-and-tuning)
 12. [Next Steps](#12-next-steps)
+13. [Three-Camera Degraded Mode Analysis](#13-three-camera-degraded-mode-analysis)
 
 ---
 
@@ -1047,3 +1048,104 @@ turretTracker.getDistanceToTargetMeters()   // 3D distance for RPM lookup
 turretTracker.getHorizontalDistanceMeters() // 2D distance for trajectory calc
 turretTracker.getTrackingMode()             // SHOOTING vs PASSING for different RPM tables
 ```
+
+---
+
+## 13. Three-Camera Degraded Mode Analysis
+
+This section documents the expected localization impact if the robot is constrained to three
+cameras instead of the planned four (e.g., hardware failure, USB bandwidth, or Pi count
+reduction).
+
+### 13.1 Coverage Math
+
+With a 90° FOV each camera covers ±45° from its center yaw. The four-camera arcs are:
+
+| Camera | Yaw | Arc Covered |
+|--------|-----|-------------|
+| Front-Right | -30° | -75° to +15° |
+| Front-Left  | +30° | -15° to +75° |
+| Right-Side  | -120° | -165° to -75° |
+| Left-Side   | +120° | +75° to +165° |
+
+**Four cameras** → ~330° effective coverage, ~30° rear dead zone (directly behind robot).
+
+**Three cameras (one side camera dropped, e.g. Right-Side)** → coverage becomes:
+
+- FL + LS: -15° to +165° (180° on the left)
+- FR only: -75° to +15° (90° on the right)
+- **New dead zone: -165° to -75° = 90° on the right-rear**
+
+That is a tripling of the blind arc, and it is now heavily asymmetric.
+
+### 13.2 Impact by Category
+
+#### Localization Continuity (Most Critical)
+
+The four-camera layout is designed to be near-continuous — there are very few robot
+orientations where zero tags are visible. A 90° blind spot creates predictable phases of
+every match where the pose estimator runs on odometry alone. Swerve odometry drifts
+roughly 5–15 cm per 5 seconds under normal match conditions. During an 8–10 second
+return-to-intake cycle where the robot traverses the dead zone, 10–20 cm of accumulated
+error is realistic by the time a camera re-acquires tags.
+
+#### Multi-Tag Estimate Frequency
+
+The stdDev factors are 0.5 (multi-tag) vs 4.0 (single-tag) — an 8× difference in how
+much the Kalman filter weights each measurement. With four cameras the overlapping corner
+views frequently meet the 2-tag threshold. With three cameras an entire corner's view is
+gone, so more cycles produce single-tag estimates even when a camera is seeing something.
+The net effect is weaker vision correction per loop even outside the dead zone.
+
+#### Hub Scoring Accuracy
+
+The hub has 8 face tags distributed across 4 sides. The two front cameras (yaw ±30°)
+cover the hub's forward-facing faces well. **This core use case is not significantly
+degraded** — the turret tracker's accuracy depends on pose quality during the scoring
+approach, which the front cameras handle regardless of which side camera is missing.
+
+#### Autonomous Path Quality
+
+Auto paths that route the robot through orientations pointing the dead zone at tag-rich
+areas (alliance walls, hub lateral faces) will see degraded localization exactly when
+precision matters most. Path design must account for the blind spot.
+
+#### Compute / Pi Load
+
+Dropping from 2+2 to 2+1 reduces one Pi's processing load. This is a net benefit and
+not a concern.
+
+### 13.3 Which Camera to Drop (If Forced)
+
+The least damaging removal is **one side camera**, not a front camera:
+
+- Dropping a **front camera** creates a ~60° forward dead zone — this is the worst
+  possible outcome because it directly affects scoring approach visibility.
+- Dropping a **side camera** moves the dead zone to the rear-lateral arc, which is
+  traversed during return trips where a few centimetres of drift is more tolerable.
+- If dropping a side camera, prefer the side whose dead zone faces **away** from the
+  primary autonomous approach vector and the most tag-dense field region.
+
+### 13.4 Tuning Recommendations for Three-Camera Operation
+
+If operating with three cameras, tighten the following parameters in
+`VisionSubsystemContext.java` to reduce the impact of marginal estimates:
+
+| Parameter | Current Default | Suggested (3-cam) | Rationale |
+|-----------|----------------|-------------------|-----------|
+| `maxPoseEstimationDistance` | 4.0 m | 3.0 m | Fewer cameras means no competing good estimate to dilute a noisy distant one |
+| `poseAmbiguityThreshold` | 0.2 | 0.15 | Same reasoning — raise the bar for single-tag acceptance |
+| `DrivetrainContext.stateStdDevs` (position) | 0.05 | 0.07–0.10 | Slightly lower odometry trust reduces pose jumps when vision re-acquires after a dead-zone gap |
+
+Auto paths should also be reviewed to bias the dead-zone orientation away from tag-rich
+field regions (alliance walls, the side faces of the opposing hub).
+
+### 13.5 Summary
+
+The four-camera layout's primary value is **coverage continuity and multi-tag frequency**.
+Dropping to three cameras meaningfully degrades both: a 90° asymmetric blind spot appears,
+and single-tag estimates increase across the remainder of the field. The forward (scoring)
+arc is preserved, so hub approach accuracy is largely unaffected. Return trips and any
+autonomous segments crossing through the dead zone will accumulate more odometry drift.
+The degradation is manageable with tuning and path-planning awareness, but is a measurable
+step down from the intended design.

@@ -18,7 +18,7 @@ quad-camera vision system (`frc.robot.subsystems.vision`).
 11. [Configuration and Tuning](#11-configuration-and-tuning)
 12. [Next Steps](#12-next-steps)
 13. [Three-Camera Degraded Mode Analysis](#13-three-camera-degraded-mode-analysis)
-
+14. [Buck Converters in Competition](#14-buck-converters-in-competition)
 ---
 
 ## 1. What This Does
@@ -1149,3 +1149,93 @@ arc is preserved, so hub approach accuracy is largely unaffected. Return trips a
 autonomous segments crossing through the dead zone will accumulate more odometry drift.
 The degradation is manageable with tuning and path-planning awareness, but is a measurable
 step down from the intended design.
+
+--
+
+#14. Buck Converters In Competition
+# FRC 2026 Vision Coprocessor Power — Legal Citation Reference
+
+## The Argument in Brief
+A Raspberry Pi running PhotonVision is a **COTS computing device**, making it and its
+power supply (including a buck converter) a **CUSTOM CIRCUIT**. CUSTOM CIRCUITs have
+explicit permission to be powered from a PDH breaker channel with no restriction on
+the type of voltage regulator used.
+
+---
+
+## Citation 1 — CUSTOM CIRCUIT Definition
+**Source:** 2026 Game Manual, Section 15 Glossary  
+**URL:** https://firstfrc.blob.core.windows.net/frc2026/Manual/2026GameManual.pdf
+
+A CUSTOM CIRCUIT is any electronic assembly that is **not** a control system item
+listed in R710. A Raspberry Pi + buck converter is not a motor controller or actuator,
+so it falls squarely into this category.
+
+---
+
+## Citation 2 — R621: Branch Circuit Protection (the main rule)
+**Source:** 2026 Game Manual, Rule R621  
+**URL:** https://frctools.com/2026/rule/R621
+
+R621 Table 8-3 explicitly lists **CUSTOM CIRCUITs** as a valid branch circuit type:
+
+| Branch Circuit   | Circuit Breaker/Fuse Value | Quantity Allowed Per Breaker |
+|------------------|---------------------------|------------------------------|
+| CUSTOM CIRCUIT   | Up to 40A                 | **No limit**                 |
+
+> "This rule does not prohibit the use of smaller value breakers in the PD or any
+> fuses or breakers within CUSTOM CIRCUITS for additional protection."
+
+A buck converter + Pi 5 wired to a PDH breaker channel is fully compliant as a
+CUSTOM CIRCUIT branch circuit.
+
+---
+
+## Citation 3 — R504-B: PDH Switched Channel Explicitly Permits CUSTOM CIRCUITs
+**Source:** 2026 Game Manual, Rule R504  
+**URL:** https://www.frcmanual.com/2026/robot-construction-rules-(r)
+
+R504 governs power regulating devices for **actuators**. Part B carves out an explicit
+exception:
+
+> PDH switched channel (P/N REV-11-1850) **for controlling non-actuator CUSTOM
+> CIRCUITS only.**
+
+This affirmatively confirms that the actuator power regulation rules (which require
+approved motor controllers, etc.) do **not** apply to CUSTOM CIRCUITs like a
+coprocessor and its power supply.
+
+---
+
+## Citation 4 — R701 Blue Box: Coprocessors Are Explicitly Permitted
+**Source:** 2026 Game Manual, Rule R701 (blue box note)  
+**URL:** https://www.frcmanual.com/2026/robot-construction-rules-(r)
+
+The manual states this explicitly:
+
+> "There are no rules that prohibit co-processors, provided commands originate from
+> the roboRIO to enable and disable all power regulating devices."
+
+This is the clearest statement in the manual that vision coprocessors are legal and
+anticipated by the rules.
+
+---
+
+## Summary for Inspection
+If questioned, present this chain:
+
+1. **R701 blue box** — co-processors are explicitly not prohibited
+2. **Glossary** — Raspberry Pi + power supply = CUSTOM CIRCUIT
+3. **R621 Table 8-3** — CUSTOM CIRCUITs may be powered from a PDH breaker channel
+   with no restriction on quantity of loads or type of voltage regulator
+4. **R504-B** — PDH switched channels are explicitly permitted for non-actuator
+   CUSTOM CIRCUITs
+
+**Official Manual (PDF):**  
+https://firstfrc.blob.core.windows.net/frc2026/Manual/2026GameManual.pdf
+
+**Unofficial searchable version:**  
+https://www.frcmanual.com/2026/robot-construction-rules-(r)
+
+**R621 direct link:**  
+https://frctools.com/2026/rule/R621

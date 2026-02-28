@@ -53,13 +53,13 @@ sharing a CAN ID will cause unpredictable failures that are difficult to diagnos
 
 | ID | Subsystem | Motor | Controller | Notes |
 |---|---|---|---|---|
-| 1 | Drivetrain — FL Drive | NEO | SparkMax | |
+| 1 | Drivetrain — FL Drive | NEO | SparkFlex | |
 | 2 | Drivetrain — FL Turn | NEO | SparkMax | |
-| 3 | Drivetrain — FR Drive | NEO | SparkMax | |
+| 3 | Drivetrain — FR Drive | NEO | SparkFlex | |
 | 4 | Drivetrain — FR Turn | NEO | SparkMax | |
-| 5 | Drivetrain — BR Drive | NEO | SparkMax | |
+| 5 | Drivetrain — BR Drive | NEO | SparkFlex | |
 | 6 | Drivetrain — BR Turn | NEO | SparkMax | |
-| 7 | Drivetrain — BL Drive | NEO | SparkMax | |
+| 7 | Drivetrain — BL Drive | NEO | SparkFlex | |
 | 8 | Drivetrain — BL Turn | NEO | SparkMax | |
 | 12 | Climb | NEO | SparkMax | |
 | 13 | Intake Roller | NEO Vortex | SparkFlex | |

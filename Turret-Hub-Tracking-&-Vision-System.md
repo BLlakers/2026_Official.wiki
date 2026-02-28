@@ -1152,10 +1152,11 @@ step down from the intended design.
 
 --
 
-#14. Buck Converters In Competition
-# FRC 2026 Vision Coprocessor Power — Legal Citation Reference
+# 14. Buck Converters In Competition
 
-## The Argument in Brief
+### The Argument in Brief
+**FRC 2026 Vision Coprocessor Power — Legal Citation Reference**
+
 A Raspberry Pi running PhotonVision is a **COTS computing device**, making it and its
 power supply (including a buck converter) a **CUSTOM CIRCUIT**. CUSTOM CIRCUITs have
 explicit permission to be powered from a PDH breaker channel with no restriction on
@@ -1163,7 +1164,7 @@ the type of voltage regulator used.
 
 ---
 
-## Citation 1 — CUSTOM CIRCUIT Definition
+#### Citation 1 — CUSTOM CIRCUIT Definition
 **Source:** 2026 Game Manual, Section 15 Glossary  
 **URL:** https://firstfrc.blob.core.windows.net/frc2026/Manual/2026GameManual.pdf
 
@@ -1173,7 +1174,7 @@ so it falls squarely into this category.
 
 ---
 
-## Citation 2 — R621: Branch Circuit Protection (the main rule)
+#### Citation 2 — R621: Branch Circuit Protection (the main rule)
 **Source:** 2026 Game Manual, Rule R621  
 **URL:** https://frctools.com/2026/rule/R621
 
@@ -1191,7 +1192,7 @@ CUSTOM CIRCUIT branch circuit.
 
 ---
 
-## Citation 3 — R504-B: PDH Switched Channel Explicitly Permits CUSTOM CIRCUITs
+#### Citation 3 — R504-B: PDH Switched Channel Explicitly Permits CUSTOM CIRCUITs
 **Source:** 2026 Game Manual, Rule R504  
 **URL:** https://www.frcmanual.com/2026/robot-construction-rules-(r)
 
@@ -1207,7 +1208,7 @@ coprocessor and its power supply.
 
 ---
 
-## Citation 4 — R701 Blue Box: Coprocessors Are Explicitly Permitted
+#### Citation 4 — R701 Blue Box: Coprocessors Are Explicitly Permitted
 **Source:** 2026 Game Manual, Rule R701 (blue box note)  
 **URL:** https://www.frcmanual.com/2026/robot-construction-rules-(r)
 
@@ -1221,7 +1222,7 @@ anticipated by the rules.
 
 ---
 
-## Summary for Inspection
+### Summary for Inspection
 If questioned, present this chain:
 
 1. **R701 blue box** — co-processors are explicitly not prohibited

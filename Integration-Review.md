@@ -69,7 +69,8 @@ sharing a CAN ID will cause unpredictable failures that are difficult to diagnos
 | 17 | Indexer | NEO | SparkMax | **New this session** |
 | 18 | Shooter — Front Flywheel A (3") | NEO | SparkMax | **New this session** |
 | 19 | Shooter — Rear Flywheel B (4") | NEO | SparkMax | **New this session** |
-| 20 | Turret Rotation | NEO | SparkMax | **New this session** |
+| 20 | PDH | N/A | N/A | |
+| 21 | Turret Rotation | NEO | SparkMax | **New this session** |
 
 > **IDs 9–11, 21+** are currently unassigned. Reserve accordingly as new mechanisms are added.
 

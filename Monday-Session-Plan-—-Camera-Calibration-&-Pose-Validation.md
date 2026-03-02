@@ -22,6 +22,14 @@
 
 ---
 
+## Phase 0: Align to latest (4:00–4:30)
+1. Pull and deploy the latest [task/integration]() code
+2. Ensure that cameras are renamed within PhotonVision to align to the latest naming convention
+    * `pv-right-front`
+    * `pv-left-front`
+    * `pv-right-side`
+    * `pv-left-side`
+
 ## Phase 1: Camera Calibration (4:30–6:00)
 
 **Run Pi-A and Pi-B simultaneously with two people** — each person on their own PhotonVision UI.

@@ -1,4 +1,3 @@
-# Monday Session Plan — Camera Calibration & Pose Validation
 **4:30pm – 9:00pm (~4.5 hours)**
 
 ---
